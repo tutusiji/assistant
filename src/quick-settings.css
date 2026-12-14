@@ -1,0 +1,112 @@
+.group kbd {
+  background: var(--hover);
+  padding: 4px 8px;
+  border-radius: 8px;
+  font:
+    500 12px/1.5 'Segoe UI',
+    sans-serif;
+  white-space: nowrap;
+}
+.switch-track {
+  width: 32px;
+  height: 18px;
+  border-radius: 18px;
+  background: var(--muted);
+  padding: 2px;
+  flex: none;
+}
+.switch-track:before {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: var(--bg);
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+[aria-checked='true'] .switch-track {
+  background: var(--fg);
+}
+[aria-checked='true'] .switch-track:before {
+  transform: translateX(14px);
+}
+.settings-modal {
+  width: min(360px, calc(100% - 36px));
+  max-height: 85%;
+  border-radius: 16px;
+  padding: 20px 24px 24px;
+  color: var(--fg);
+  background: var(--bg);
+  border: 0;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.settings-modal::backdrop {
+  background: #0006;
+}
+.settings-modal h2 {
+  font-size: 16px;
+  font-weight: 500;
+}
+.settings-modal p {
+  font-size: 14px;
+  color: var(--fg);
+  margin: 10px 0 14px;
+}
+.settings-modal .soft {
+  background: var(--soft);
+}
+.settings-modal .soft:hover {
+  background: var(--hover);
+}
+.settings-modal :is(input, textarea) {
+  font: inherit;
+  outline: none;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.settings-modal :is(input, textarea):focus {
+  border-color: var(--muted);
+}
+.settings-modal textarea {
+  height: 110px;
+  max-height: 35vh;
+  resize: vertical;
+}
+.settings-modal button {
+  min-height: 32px;
+  padding: 5px 9px;
+}
+.settings-modal .modal-actions {
+  margin-top: 20px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.settings-modal .history-link {
+  font-size: 12px;
+  padding-inline: 0;
+  color: var(--blue);
+}
+.settings-modal .site-input {
+  margin: 12px 0;
+}
+.settings-modal .site-item,
+.saved-feedback {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.saved-feedback {
+  white-space: pre-wrap;
+  margin-top: 12px;
+}
+.settings-modal [role='status'] {
+  font-size: 13px;
+  color: var(--fg);
+}
+@media (max-width: 350px) {
+  .settings-modal {
+    padding: 15px;
+    width: calc(100% - 24px);
+  }
+}

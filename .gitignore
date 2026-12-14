@@ -1,0 +1,9 @@
+node_modules/
+*.log
+.env*
+*.zip
+*.pem
+*.key
+/chatgpt.md
+/gemini.md
+/grok.md

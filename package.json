@@ -1,0 +1,42 @@
+{
+  "name": "tiansi-assistant",
+  "private": true,
+  "version": "0.3.1",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "bridge": "node release/bridge.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "e2e": "node tests/browser.mjs && node tests/toolbar.mjs && node tests/settings.mjs"
+  },
+  "dependencies": {
+    "github-slugger": "^2.0.0",
+    "hast-util-to-string": "^3.0.1",
+    "highlight.js": "^11.12.0",
+    "katex": "^0.16.47",
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "rehype-katex": "^7.0.1",
+    "remark-breaks": "^4.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
+    "unist-util-visit": "^5.2.0",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.36",
+    "@types/hast": "^3.0.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.28.0",
+    "playwright": "^1.56.1",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3"
+  }
+}
