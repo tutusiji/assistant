@@ -53,6 +53,7 @@ export async function chat(
   signal: AbortSignal,
   onText: (s: string) => void,
   maxTokens = 2048,
+  system = prompt,
 ) {
   const anth = p.protocol === 'Anthropic';
   const headers: Record<string, string> = { 'content-type': 'application/json' };
@@ -66,8 +67,8 @@ export async function chat(
     max_tokens: maxTokens,
     stream: p.stream,
     ...(anth
-      ? { system: prompt, messages }
-      : { messages: [{ role: 'system', content: prompt }, ...messages] }),
+      ? { system, messages }
+      : { messages: [{ role: 'system', content: system }, ...messages] }),
   };
   const res = await fetch(endpoint(p, policy), {
     method: 'POST',

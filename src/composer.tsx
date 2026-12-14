@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { skills } from './intent';
 import { isDeepSeek, type Profile } from './model';
-export type Menu = 'history' | 'pages' | 'skills' | 'access' | 'models' | null;
+export type Menu = 'translate' | 'history' | 'pages' | 'skills' | 'access' | 'models' | null;
 export type PageChoice = { id: number; title: string; url: string };
 export type Permission = 'ask' | 'full';
 const icons = [FileText, ListChecks, Languages, Layers3, MessageSquareText];

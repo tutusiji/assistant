@@ -137,6 +137,35 @@
   padding: 3px 5px 3px 12px;
   font-size: 12px;
 }
+.markdown .md-toolbar .cut {
+  margin-right: auto;
+}
+.markdown .md-diagram-note {
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.markdown .md-diagram {
+  overflow: auto;
+  scrollbar-width: thin;
+  background: #fff;
+}
+.markdown .md-diagram button {
+  width: 100%;
+  padding: 8px;
+  cursor: zoom-in;
+  background: transparent;
+}
+.markdown .md-diagram button.zoom {
+  width: max-content;
+  min-width: 200%;
+  cursor: zoom-out;
+}
+.markdown .md-diagram img {
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+}
 .markdown .md-toolbar button {
   flex: none;
   font-size: 12px;

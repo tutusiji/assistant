@@ -36,21 +36,24 @@ const panel = await ctx.newPage();
 panel.setDefaultTimeout(5500);
 panel.on('pageerror', (e) => console.log('panel error', e));
 try {
-  const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker', { timeout: 7000 }));
+  const sw =
+    ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker', { timeout: 7000 }));
   console.log(
     process.env.TEST_BROWSER || 'Chrome for Testing',
     await sw.evaluate(() => chrome.runtime.getManifest().name),
   );
   await panel.goto(sw.url().replace('worker.js', 'panel.html'));
-  await panel.getByText('Hi，需要我做点什么？').waitFor();
+  await panel.getByText('推荐工具').waitFor();
   const starters = await panel.locator('.starters button').evaluateAll((buttons) =>
     buttons.map((b) => {
       const r = b.getBoundingClientRect();
-      return { top: r.top, bottom: r.bottom, offset: Math.abs(r.left + r.width / 2 - innerWidth / 2) };
+      return { top: r.top, bottom: r.bottom, left: r.left };
     }),
   );
-  assert.equal(starters.length, 3);
-  assert(starters.every((r, i) => r.offset < 1 && (!i || r.top > starters[i - 1].bottom)));
+  assert.equal(starters.length, 5);
+  assert(
+    starters.every((r, i) => r.top === starters[0].top && (!i || r.left > starters[i - 1].left)),
+  );
   if (!process.env.TEST_BROWSER) await panel.screenshot({ path: 'docs/preview.png' });
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.bringToFront();
@@ -146,7 +149,11 @@ try {
   await refresh();
   await card.locator('summary').click();
   const chooser = panel.waitForEvent('filechooser');
-  await card.locator('.control').filter({ hasText: '选择附件' }).getByTitle('向文件控件上传').click();
+  await card
+    .locator('.control')
+    .filter({ hasText: '选择附件' })
+    .getByTitle('向文件控件上传')
+    .click();
   await (
     await chooser
   ).setFiles({ name: 'sample.txt', mimeType: 'text/plain', buffer: Buffer.from('test') });
@@ -164,6 +171,8 @@ try {
   await panel.getByText(/白名单/).waitFor();
   console.log('release & origin policy OK');
   let posted;
+  const flow =
+    'flowchart LR\n  A[提交申请] --> B{审核通过?}\n  B -->|是| C[完成]\n  B -->|否| D[退回]';
   const rich = [
     '## 页面总结',
     '',
@@ -182,6 +191,20 @@ try {
     '',
     '```js',
     'const posts = [61, 60];',
+    '```',
+    '',
+    '```mermaid',
+    flow,
+    '```',
+    '',
+    '```Mermaid',
+    'sequenceDiagram',
+    '  客户->>服务端: 提交申请',
+    '  服务端-->>客户: 返回结果',
+    '```',
+    '',
+    '```mermaid',
+    'flowchart TD\nA --> [',
     '```',
   ].join('\n');
   const extra = [
@@ -225,7 +248,9 @@ try {
         choices: [
           {
             message: {
-              content: posted.messages.at(-1).content.startsWith('格式测试') ? extra : '测试回复成功',
+              content: posted.messages.at(-1).content.startsWith('格式测试')
+                ? extra
+                : '测试回复成功',
             },
           },
         ],
@@ -250,8 +275,14 @@ try {
         status: 200,
         contentType: 'text/event-stream',
         body:
-          (hits === 4 ? [rich.slice(0, 13), rich.slice(13, 88), rich.slice(88)] : ['流式对话成功'])
-            .map((content) => 'data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\n')
+          (hits === 4
+            ? [rich.slice(0, 13), rich.slice(13, -50), rich.slice(-50)]
+            : ['流式对话成功']
+          )
+            .map(
+              (content) =>
+                'data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\n',
+            )
             .join('') + 'data: [DONE]\n\n',
       });
     });
@@ -283,7 +314,7 @@ try {
     assert.equal(hits, 3);
     assert(lastPrompt.includes('主页面正文'));
     assert(!lastPrompt.includes('深层正文'));
-    console.log('Centered vertical starters and direct page summary without confirmation OK');
+    console.log('Five icon starters and direct page summary without confirmation OK');
     await btn('新对话').click();
     await btn('总结当前页面').click();
     const md = panel.locator('.markdown');
@@ -299,14 +330,37 @@ try {
         value: { writeText: async (text) => (window.copied = text) },
       }),
     );
-    await btn('复制代码').click();
+    const blocks = md.locator('.md-code');
+    await blocks.first().getByText('复制代码').click();
     await btn('已复制').waitFor();
     assert.equal(await panel.evaluate(() => window.copied), 'const posts = [61, 60];');
+    const diagrams = md.getByAltText('Mermaid 图表');
+    await diagrams.nth(1).waitFor();
+    await diagrams.evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())));
+    await blocks
+      .last()
+      .getByText(/无法绘制图表/)
+      .waitFor();
+    assert.equal(await blocks.last().locator('pre').innerText(), 'flowchart TD\nA --> [\n');
+    await panel.setViewportSize({ width: 320, height: 650 });
+    const chart = blocks.nth(1);
+    await chart.scrollIntoViewIfNeeded();
+    await chart.getByText('复制代码').click();
+    assert.equal(await panel.evaluate(() => window.copied), flow);
+    await chart.getByText('源码').click();
+    assert.equal(await chart.locator('pre').innerText(), flow + '\n');
+    await chart.getByText('图表').click();
+    await chart.getByTitle('放大图表').click();
+    assert(await chart.locator('.md-diagram').evaluate((e) => e.scrollWidth > e.clientWidth));
+    assert(await panel.locator('.conversation').evaluate((e) => e.scrollWidth <= e.clientWidth));
+    await chart.getByTitle('适应宽度').click();
+    await panel.setViewportSize({ width: 394, height: 790 });
     await btn('新对话').click();
     await btn('最近会话').click();
     await panel.locator('.recent button').first().click();
     await md.locator('pre .hljs-keyword').waitFor();
-    console.log('Markdown streaming, table, highlight, copy and history OK');
+    await diagrams.nth(1).waitFor();
+    console.log('Markdown streaming, Mermaid images, fallback, zoom, copy and history OK');
     await btn('选择模型').click();
     await panel.getByRole('button', { name: /qwen3.8/ }).click();
     console.log('DeepSeek preset, session-only key, connection & streaming OK (mock)');
@@ -376,7 +430,10 @@ try {
   assert.equal(await md.locator('del,em,p > code').count(), 3);
   assert.equal(await panel.locator('article.user strong').count(), 0);
   assert.equal(await md.locator('script,img,a[href^="javascript:"]').count(), 0);
-  assert.equal(await md.getByText('文档', { exact: true }).getAttribute('rel'), 'noopener noreferrer');
+  assert.equal(
+    await md.getByText('文档', { exact: true }).getAttribute('rel'),
+    'noopener noreferrer',
+  );
   await say('格式测试二');
   await panel.locator('.markdown').nth(1).locator('sup a').waitFor();
   assert.equal(posted.messages.at(-2).content, extra);
@@ -401,7 +458,9 @@ try {
   await panel.keyboard.press('Escape');
   await btn('技能与命令').click();
   assert(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  console.log('cancel, ordinary chat isolation, page routing, @, /, iframe context, narrow layout OK');
+  console.log(
+    'cancel, ordinary chat isolation, page routing, @, /, iframe context, narrow layout OK',
+  );
 } catch (e) {
   console.log((await panel.locator('body').innerText()).slice(0, 1000));
   throw e;

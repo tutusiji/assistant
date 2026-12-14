@@ -23,6 +23,13 @@ import {
   MessageCircleMore,
   LayoutGrid,
   FileText,
+  Languages,
+  Gauge,
+  LoaderCircle,
+  Blocks,
+  RotateCcw,
+  Download,
+  ArrowRight,
   ListChecks,
   BookOpenText,
   Trash2,
@@ -49,6 +56,8 @@ import {
 } from './model';
 import { events, run, pick, suggestion, encodeFile } from './client';
 import { selectionPrompts, type SelectionRequest } from './selection';
+import { activePage, translate, type Direction, type Measurement } from './page-tools';
+import { formatReport, downloadReport } from './report';
 import './panel.css';
 import { QuickSettings, FeedbackSettings } from './quick-settings';
 import { MarkdownReply } from './markdown';
@@ -60,16 +69,27 @@ const initial: Profile[] = ['qwen3.8', 'glm5.3', 'deepseek-v4.1-flash'].map((mod
   key: '',
   stream: true,
 }));
-type Entry = Message & { localOnly?: boolean; quote?: string };
-type Conversation = { id: string; profile: number; base: string; model: string; messages: Message[] };
+type Entry = Message & { localOnly?: boolean; report?: boolean; quote?: string };
+type Conversation = { id: string; profile: number; base: string; model: string; messages: Entry[] };
 const storageKey = 'recentConversations';
-const recent = (await chrome.storage.session.get(storageKey))[storageKey] as Conversation[] | undefined;
+const recent = (await chrome.storage.session.get(storageKey))[storageKey] as
+  Conversation[] | undefined;
 const windowId = (await chrome.windows.getCurrent()).id;
 const prefs = await chrome.storage.local.get(['theme', 'zoom']);
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const actions = { click: '点击', fill: '填写', upload: '上传', scroll: '滚动', snapshot: '读取网页' };
+const actions = {
+  click: '点击',
+  fill: '填写',
+  upload: '上传',
+  scroll: '滚动',
+  snapshot: '读取网页',
+};
 type Request = { id: string; tool: Action['tool'] | 'snapshot'; ref: string; value?: string };
-type Approval = { action: Action; source: '网页' | '对话指令' | '本地 Agent' | '模型建议'; id?: string };
+type Approval = {
+  action: Action;
+  source: '网页' | '对话指令' | '本地 Agent' | '模型建议';
+  id?: string;
+};
 function Logo() {
   return (
     <span className="orb" aria-label="天司助手">
@@ -116,6 +136,7 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
     void receive();
     return () => chrome.runtime.onMessage.removeListener(ready);
   }, []);
+  const [toolStatus, setToolStatus] = useState('');
   const [progress, setProgress] = useState('');
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -208,7 +229,8 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
     };
   }, []);
   useEffect(() => {
-    end.current?.scrollIntoView();
+    if (history.at(-1)?.report) document.querySelector('.conversation')?.scrollTo(0, 0);
+    else end.current?.scrollIntoView();
   }, [history, tab]);
   function newChat(item?: Conversation) {
     if (
@@ -231,6 +253,42 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
     N('');
     T(0);
     M(null);
+  }
+  async function pageTool(action: Direction | 'original' | 'measure') {
+    if (busy) return;
+    M(null);
+    if ((action === 'en' || action === 'zh') && isDeepSeek(model.base) && !model.key) {
+      openSettings();
+      T(5);
+      throw Error('请先在设置中填写 DeepSeek API Key');
+    }
+    const ctrl = new AbortController();
+    controller.current = ctrl;
+    R(true);
+    setToolStatus(
+      action === 'measure'
+        ? '正在评估网页…'
+        : action === 'original'
+          ? '正在恢复原文…'
+          : '正在读取网页文本…',
+    );
+    try {
+      if (action === 'measure') {
+        const snapshot = await (await activePage()).request<Measurement>('measure');
+        if (!ctrl.signal.aborted)
+          H([
+            { role: 'user', content: '网站评估 · ' + snapshot.host, localOnly: true },
+            { role: 'assistant', content: formatReport(snapshot), localOnly: true, report: true },
+          ]);
+      } else if (action === 'original') {
+        await (await activePage()).request('original');
+        N('已恢复原文');
+      } else N(await translate(action, model, policy, ctrl, setToolStatus));
+    } finally {
+      setToolStatus('');
+      R(false);
+      controller.current = null;
+    }
   }
   function openSettings() {
     F(model);
@@ -688,7 +746,11 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
                 className="primary"
                 onClick={() =>
                   propose(
-                    { tool: request.tool as Action['tool'], ref: request.ref, value: request.value },
+                    {
+                      tool: request.tool as Action['tool'],
+                      ref: request.ref,
+                      value: request.value,
+                    },
                     '本地 Agent',
                     request.id,
                   )
@@ -705,26 +767,84 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
           <section className="conversation">
             {!history.length && !progress ? (
               <div className="welcome">
-                <Logo />
-                <h1>Hi，需要我做点什么？</h1>
-                <div className="starters">
-                  <button onClick={() => attempt(() => send('总结当前页面'))}>
-                    <FileText />
-                    总结当前页面
-                  </button>
-                  <button onClick={() => attempt(() => send('提取当前页面的待办事项'))}>
-                    <ListChecks />
-                    提取待办事项
-                  </button>
-                  <button
-                    onClick={() => {
-                      D('请帮我设计一份问卷，主题是');
-                      document.querySelector('textarea')?.focus();
-                    }}
-                  >
-                    <BookOpenText />
-                    帮我做一个问卷
-                  </button>
+                <h1>
+                  <span>如果你需要休息或聊天</span>我随时待命
+                </h1>
+                <div className="tool-card">
+                  <div className="tool-heading">
+                    <Blocks />
+                    推荐工具
+                  </div>
+                  <div className="starters">
+                    <button
+                      disabled={busy}
+                      aria-label="总结当前页面"
+                      onClick={() => attempt(() => send('总结当前页面'))}
+                    >
+                      <FileText />
+                      总结网页
+                    </button>
+                    <button
+                      disabled={busy}
+                      aria-label="提取待办事项"
+                      onClick={() => attempt(() => send('提取当前页面的待办事项'))}
+                    >
+                      <ListChecks />
+                      提取待办
+                    </button>
+                    <button
+                      disabled={busy}
+                      aria-label="帮我做一个问卷"
+                      onClick={() => {
+                        D('请帮我设计一份问卷，主题是');
+                        document.querySelector('textarea')?.focus();
+                      }}
+                    >
+                      <BookOpenText />
+                      设计问卷
+                    </button>
+                    <div data-pop className="translation-picker">
+                      <button
+                        disabled={busy}
+                        aria-expanded={menu === 'translate'}
+                        onClick={() => M(menu === 'translate' ? null : 'translate')}
+                      >
+                        <Languages />
+                        网页翻译
+                      </button>
+                      {menu === 'translate' && (
+                        <div className="pop language-list">
+                          <button
+                            aria-label="中文转英文"
+                            onClick={() => attempt(() => pageTool('en'))}
+                          >
+                            中文 <ArrowRight /> 英文
+                          </button>
+                          <button
+                            aria-label="英文转中文"
+                            onClick={() => attempt(() => pageTool('zh'))}
+                          >
+                            英文 <ArrowRight /> 中文
+                          </button>
+                          <button onClick={() => attempt(() => pageTool('original'))}>
+                            <RotateCcw />
+                            恢复原文
+                          </button>
+                          <small>网页文本将发送给当前模型</small>
+                        </div>
+                      )}
+                    </div>
+                    <button disabled={busy} onClick={() => attempt(() => pageTool('measure'))}>
+                      <Gauge />
+                      网站评估
+                    </button>
+                  </div>
+                  {toolStatus && (
+                    <div role="status" className="tool-progress">
+                      <LoaderCircle className="spinning" />
+                      {toolStatus}
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
@@ -737,8 +857,19 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
                       天司助手
                     </b>
                   )}
-                  {m.role === 'assistant' && !m.localOnly && m.content ? (
-                    <MarkdownReply text={m.content} />
+                  {m.report ? (
+                    <div className="performance-report">
+                      <button className="outline" onClick={() => downloadReport(m.content)}>
+                        <Download />
+                        下载报表
+                      </button>
+                      <MarkdownReply text={m.content} streaming={false} />
+                    </div>
+                  ) : m.role === 'assistant' && !m.localOnly && m.content ? (
+                    <MarkdownReply
+                      text={m.content}
+                      streaming={running && i === history.length - 1}
+                    />
                   ) : (
                     m.content || progress
                   )}
@@ -822,8 +953,8 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
               <Layers3 />
               <h3>先在本地预览</h3>
               <p>
-                读取当前标签页及嵌套 iframe 的可访问性树。勾选需要的框架，再引用到对话或分享给已配对的
-                Agent。
+                读取当前标签页及嵌套 iframe
+                的可访问性树。勾选需要的框架，再引用到对话或分享给已配对的 Agent。
               </p>
             </div>
           ) : (
@@ -840,7 +971,11 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
                       checked={selected.includes(f.id)}
                       onChange={(e) => {
                         B(false);
-                        L(e.target.checked ? [...selected, f.id] : selected.filter((id) => id !== f.id));
+                        L(
+                          e.target.checked
+                            ? [...selected, f.id]
+                            : selected.filter((id) => id !== f.id),
+                        );
                       }}
                     />
                     <b>{i === 0 ? '主页面' : `框架 ${i + 1}`}</b>
@@ -876,7 +1011,8 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
                             title="填写"
                             onClick={() => {
                               const value = prompt('填写内容（不要输入密码或验证码）');
-                              if (value !== null) propose({ tool: 'fill', ref: el.ref, value }, '网页');
+                              if (value !== null)
+                                propose({ tool: 'fill', ref: el.ref, value }, '网页');
                             }}
                           >
                             <SquarePen />
@@ -1133,7 +1269,10 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
             </label>
             <label>
               模型 ID
-              <input value={form.model} onChange={(e) => F({ ...form, model: e.target.value.trim() })} />
+              <input
+                value={form.model}
+                onChange={(e) => F({ ...form, model: e.target.value.trim() })}
+              />
             </label>
             <label>
               API Key
@@ -1141,7 +1280,9 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
                 type="password"
                 autoComplete="off"
                 placeholder={
-                  isDeepSeek(form.base) ? '必填，仅当前浏览器会话保存' : '可选，仅当前浏览器会话保存'
+                  isDeepSeek(form.base)
+                    ? '必填，仅当前浏览器会话保存'
+                    : '可选，仅当前浏览器会话保存'
                 }
                 value={form.key}
                 onChange={(e) => F({ ...form, key: e.target.value.trim() })}
@@ -1210,7 +1351,8 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
             </p>
             <b>{element?.name || element?.role || '当前框架'}</b>
             <pre>
-              {a.file?.name ?? (a.tool === 'scroll' ? (a.value === 'up' ? '向上' : '向下') : a.value)}
+              {a.file?.name ??
+                (a.tool === 'scroll' ? (a.value === 'up' ? '向上' : '向下') : a.value)}
             </pre>
             <p>请核对目标及内容。操作可能会提交表单或触发页面跳转。</p>
             <div className="row">

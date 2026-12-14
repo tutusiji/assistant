@@ -55,8 +55,7 @@ button,
 header,
 article b,
 .notice,
-.attached,
-.starters {
+.attached {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -165,9 +164,9 @@ section {
 }
 .welcome {
   margin: auto;
-  text-align: center;
-  padding-top: clamp(12px, 6vh, 90px);
-  max-width: 340px;
+  width: min(100%, 420px);
+  container-type: inline-size;
+  padding: 28px 0;
 }
 .orb {
   position: relative;
@@ -194,31 +193,120 @@ section {
   border-radius: 12px;
   transform: translate(72%, -40%);
 }
-h1 {
-  font-size: 18px;
+.welcome h1 {
+  margin: 0 0 19px 10px;
+  font-size: clamp(19px, 8.4cqw, 28px);
+  font-weight: 500;
+  line-height: 1.65;
+  letter-spacing: -0.035em;
+}
+.welcome h1 span {
+  display: block;
+  width: fit-content;
+  background: linear-gradient(105deg, #2681ff, #56cbea 55%, #56dbac);
+  background-clip: text;
+  color: transparent;
+}
+.tool-card {
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  border-radius: 17px;
+  padding: 14px 8px 17px;
+}
+.tool-heading,
+.tool-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin: 0 7px 10px;
+  font-weight: 600;
+}
+.tool-progress {
   font-weight: 400;
-  margin: 29px 0 32px;
+  justify-content: center;
+  margin: 10px 0 0;
+  color: var(--blue);
 }
 .starters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.starters > button,
+.translation-picker > button {
+  padding: 10px 0;
   flex-direction: column;
-  align-items: center;
-  gap: 9px;
+  gap: 13px;
+  width: 100%;
+  font-size: clamp(11px, 3.65cqw, 13px);
+  white-space: nowrap;
 }
-.starters button {
-  width: 156px;
-  max-width: 100%;
+.starters > button svg,
+.translation-picker > button svg {
+  width: 21px;
+  height: 21px;
+  color: #6963ff;
+}
+.starters > :nth-child(2) svg {
+  color: #ff794c;
+}
+.starters > :nth-child(3) svg {
+  color: #b23eff;
+}
+.translation-picker > button svg {
+  color: #0aa4ff;
+}
+.starters > :nth-child(5) svg {
+  color: #0eba91;
+}
+.translation-picker {
+  position: relative;
+}
+.translation-picker .language-list {
+  bottom: calc(100% + 5px);
+  right: -16px;
+  width: 174px;
+  max-height: none;
+}
+.language-list small {
+  font-size: 11px;
+  display: block;
+  color: var(--muted);
+}
+.spinning {
+  animation: tool-spin 0.9s linear infinite;
+}
+@keyframes tool-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@container (max-width:265px) {
+  .starters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .translation-picker .language-list {
+    left: 0;
+    right: auto;
+  }
+}
+.performance-report {
+  white-space: normal;
+}
+.performance-report .outline {
+  margin-bottom: 12px;
+  color: var(--blue);
   background: var(--soft);
-  padding: 11px 15px;
-  min-height: 43px;
-  border-radius: 28px;
-  font-size: 14px;
-  gap: 5px;
 }
-.starters svg {
-  color: color-mix(in srgb, var(--fg) 75%, transparent);
+.performance-report .markdown :is(th, td) {
+  min-width: 0;
+  padding: 7px 5px;
+  font-size: 12px;
 }
-.starters button:hover {
-  background: var(--hover);
+.performance-report .markdown td:first-child {
+  font-weight: 500;
+}
+.performance-report .markdown td:not(:first-child) {
+  white-space: nowrap;
 }
 footer {
   padding: 5px 12px 15px;
@@ -643,13 +731,6 @@ summary {
   .welcome {
     padding: 0;
   }
-  h1 {
-    margin: 15px 0;
-  }
-  .starters button {
-    min-height: 34px;
-    padding: 6px 10px;
-  }
   .pop {
     max-height: 46vh;
   }
@@ -664,10 +745,6 @@ summary {
   .tools .model {
     max-width: 33%;
     gap: 3px;
-  }
-  .starters button {
-    padding: 8px 11px;
-    font-size: 13px;
   }
   .row {
     gap: 3px;

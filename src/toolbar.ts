@@ -1,4 +1,7 @@
+import { installPageTools } from './page-content';
 import { selectionLimit, type SelectionRequest } from './selection';
+
+if (window === window.top) installPageTools();
 
 // Isolated world, with a closed shadow root so page styles cannot alter the controls.
 const host = document.createElement('tiansi-selection');

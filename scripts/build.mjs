@@ -15,6 +15,16 @@ const panel = await build({
   minify: true,
   define: { 'process.env.NODE_ENV': '"production"' },
 });
+// A classic bundle avoids cross-origin module requests from the opaque sandbox.
+const diagram = await build({
+  metafile: true,
+  entryPoints: ['src/diagram.ts'],
+  outdir,
+  bundle: true,
+  format: 'iife',
+  target: 'chrome125',
+  minify: true,
+});
 const bridge = await build({
   metafile: true,
   entryPoints: ['bridge/server.mjs'],
@@ -35,7 +45,7 @@ await import('../release/configure.mjs');
 await cp('README.md', 'release/README.md');
 await cp('docs', 'release/docs', { recursive: true });
 const packages = new Set();
-for (const result of [panel, bridge]) {
+for (const result of [panel, diagram, bridge]) {
   for (const path of Object.keys(result.metafile.inputs)) {
     const dir = path.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//)?.[1];
     if (dir) packages.add(dir);

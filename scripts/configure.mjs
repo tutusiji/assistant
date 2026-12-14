@@ -32,6 +32,7 @@ for (const origin of origins) {
 }
 manifest.host_permissions = [...matches];
 manifest.content_security_policy = {
+  sandbox: "sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:",
   extension_pages: `script-src 'self'; object-src 'none'; connect-src 'self' ws://127.0.0.1:* ${[...origins].join(' ')}`,
 };
 await writeFile(new URL('extension/manifest.json', import.meta.url), JSON.stringify(manifest, null, 2));

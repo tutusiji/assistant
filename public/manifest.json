@@ -3,7 +3,7 @@
   "minimum_chrome_version": "125",
   "name": "天司助手",
   "description": "Tiansi Assistant · 在侧边栏对话、阅读嵌套网页，按授权操作当前标签页。",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "action": {
     "default_title": "打开天司助手"
   },
@@ -13,6 +13,9 @@
   },
   "side_panel": {
     "default_path": "panel.html"
+  },
+  "sandbox": {
+    "pages": ["diagram.html"]
   },
   "permissions": [
     "sidePanel",
