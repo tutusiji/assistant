@@ -7,7 +7,7 @@ export type Measurement = {
   time: number;
   type: string;
   count: number;
-  vitals: Partial<Record<Metric['name'], Pick<Metric, 'value' | 'rating'>>>;
+  vitals: Partial<Record<Metric['name'], number>>;
   groups: Record<string, { count: number; bytes: number; unknown: number; slowest: number }>;
   ready: number | null;
   load: number | null;
@@ -22,6 +22,7 @@ export async function activePage() {
     url = tab.url;
   return {
     id,
+    url,
     windowId: tab.windowId,
     async request<T>(kind: string, data: object = {}): Promise<T> {
       const response = await chrome.tabs

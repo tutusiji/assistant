@@ -48,6 +48,7 @@ try {
     (c) => c.name === 'open-panel',
   );
   assert(command);
+  await panel.locator('kbd').filter({ hasText: /\S/ }).waitFor();
   assert.equal(await panel.locator('kbd').innerText(), command.shortcut || '点击设置');
   console.log('Browser shortcut registration:', command.shortcut || 'unassigned');
   const toggle = panel.getByRole('switch', { name: '显示划词工具栏' });

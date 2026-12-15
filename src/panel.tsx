@@ -56,8 +56,9 @@ import {
 } from './model';
 import { events, run, pick, suggestion, encodeFile } from './client';
 import { selectionPrompts, type SelectionRequest } from './selection';
-import { activePage, translate, type Direction, type Measurement } from './page-tools';
+import { activePage, translate, type Direction } from './page-tools';
 import { formatReport, downloadReport } from './report';
+import { assessPage } from './assess';
 import './panel.css';
 import { QuickSettings, FeedbackSettings } from './quick-settings';
 import { MarkdownReply } from './markdown';
@@ -267,14 +268,14 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
     R(true);
     setToolStatus(
       action === 'measure'
-        ? '正在评估网页…'
+        ? '正在重新加载网页…'
         : action === 'original'
           ? '正在恢复原文…'
           : '正在读取网页文本…',
     );
     try {
       if (action === 'measure') {
-        const snapshot = await (await activePage()).request<Measurement>('measure');
+        const snapshot = await assessPage(ctrl.signal, setToolStatus);
         if (!ctrl.signal.aborted)
           H([
             { role: 'user', content: '网站评估 · ' + snapshot.host, localOnly: true },
@@ -834,7 +835,11 @@ function App({ policy, defaults, index }: { policy: Policy; defaults: Profile[];
                         </div>
                       )}
                     </div>
-                    <button disabled={busy} onClick={() => attempt(() => pageTool('measure'))}>
+                    <button
+                      title="重新加载当前网页并评估性能"
+                      disabled={busy}
+                      onClick={() => attempt(() => pageTool('measure'))}
+                    >
                       <Gauge />
                       网站评估
                     </button>

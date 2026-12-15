@@ -5,7 +5,13 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
-const server = createServer((req, res) => {
+let visits = 0;
+let hold;
+const server = createServer(async (req, res) => {
+  if (req.url.startsWith('/?private=')) {
+    visits++;
+    if (hold) await hold.promise;
+  }
   if (req.url === '/site.css') {
     res.setHeader('Content-Type', 'text/css');
     res.end('body{color:#222}');
@@ -147,11 +153,39 @@ try {
   await page.getByText('测试段落28', { exact: true }).waitFor();
   console.log('Multi-batch translation, tab switch rollback and restore OK');
   const before = calls.length;
+  assert.equal(visits, 1);
+  // Keep the navigation pending; an old-page snapshot must never be shown.
+  hold = Promise.withResolvers();
+  const request = page.waitForRequest((r) => r.isNavigationRequest());
+  await btn('网站评估').click();
+  await request;
+  await panel.getByText('正在重新加载网页…').waitFor();
+  assert.equal(await btn('下载报表').count(), 0);
+  await btn('停止').click();
+  await panel.getByText('评估已停止').waitFor();
+  const loaded = page.waitForEvent('load');
+  hold.resolve();
+  hold = undefined;
+  await loaded;
+  assert.equal(visits, 2);
+  assert.equal(await btn('下载报表').count(), 0);
+  console.log('No automatic reload, slow navigation and cancelled assessment OK');
+  const oldOrigin = await page.evaluate(() => performance.timeOrigin);
   await btn('网站评估').click();
   await btn('下载报表').waitFor();
   const report = panel.locator('.performance-report');
   const text = await report.innerText();
   console.log(text.slice(0, 360));
+  assert.equal(visits, 3);
+  assert(
+    await page.evaluate(
+      (old) =>
+        performance.timeOrigin > old &&
+        performance.getEntriesByType('navigation')[0].type === 'reload',
+      oldOrigin,
+    ),
+  );
+  assert.match(text, /本次重载/);
   assert.match(text, /LCP/);
   assert.match(text, /链接资源/);
   assert.doesNotMatch(text, /not-in-report|隐私|新标题/);
@@ -166,6 +200,7 @@ try {
   await btn('最近会话').click();
   await panel.locator('.recent button').first().click();
   await btn('下载报表').waitFor();
+  assert.equal(visits, 3, 'history must not reload the page');
   mode = 'chat';
   await panel.getByLabel('消息').fill('你好');
   await btn('发送').click();
@@ -178,6 +213,7 @@ try {
   console.log((await panel.locator('body').innerText()).slice(0, 500), errors);
   throw e;
 } finally {
+  hold?.resolve();
   await ctx.close();
   server.close();
 }
